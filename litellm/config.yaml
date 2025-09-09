@@ -1,0 +1,18 @@
+router_settings:
+  routing_strategy: simple-shuffle
+  redis_host: os.environ/REDIS_HOST
+  redis_port: os.environ/REDIS_PORT
+  redis_password: os.environ/REDIS_PASSWORD
+
+litellm_settings:
+  cache: True
+  cache_params:
+    type: redis
+    host: os.environ/REDIS_HOST
+    port: os.environ/REDIS_PORT
+    password: os.environ/REDIS_PASSWORD
+  extra_spend_tag_headers:
+    - "X-OpenWebUI-User-Email"
+    
+general_settings:
+  user_header_name: X-OpenWebUI-User-Email

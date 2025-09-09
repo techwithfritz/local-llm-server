@@ -1,0 +1,58 @@
+name: openwebui-server
+
+x-logging-default:
+  &logging-default
+  driver: "json-file"
+  options:
+    max-size: "128m"
+    max-file: "3"
+
+services:
+  openwebuidb:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    expose:
+      - 5432
+    volumes:
+      - ${PWD}/data/openwebuidb:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "sh", "-c", "pg_isready -d ${POSTGRES_DB} -U ${POSTGRES_USER}"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    restart: always
+    logging: *logging-default
+
+  watchtower:
+    image: containrrr/watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --interval 3600 openwebui
+    depends_on:
+      - openwebui
+    logging: *logging-default
+
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:latest
+    volumes:
+      - ${PWD}/data/openwebui:/app/backend/data
+    depends_on:
+      openwebuidb:
+        condition: service_healthy
+    ports:
+      - 8080:8080
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@openwebuidb:5432/${POSTGRES_DB}"
+      WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY}"
+      ENABLE_SIGNUP: "True"
+      ENABLE_SIGNUP_PASSWORD_CONFIRMATION: "True"
+      DEFAULT_USER_ROLE: "user"
+      ENABLE_WEBSOCKET_SUPPORT: "False"
+      ENABLE_FORWARD_USER_INFO_HEADERS: "True"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped
+    logging: *logging-default
